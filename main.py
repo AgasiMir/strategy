@@ -1,82 +1,42 @@
-from abc import ABC, abstractmethod
-from time import sleep
+from logger import configure_logging, get_logger
+from notification_strategies import Notifications, notification_strategies
+from user_schema import User
+from user_validation import user_to_dict, validate_user
 
-from pydantic import BaseModel, EmailStr, ValidationError
+log = get_logger(__name__)
+
 
 users: list[str] = [
     "Jhon, email, name@example.com, some_content",
     "Jack, telegram, 12345678, some_content",
     "Jill, telegram, 98765432, some_content",
     "Max, email, name@example.com, some_content",
+    "Tom, email, name@example.com",
     "WrongUser, email, nameexample.com, some_content",
     "WrongUser_2, telegram, 987654ds32, some_content",
+    "WrongUser_3, telegrammm, 98765432, some_content",
+    "WrongUser_4, email, 98765432, some_content",
 ]
 
 
-class User(BaseModel):
-    name: str
-    contact_type: str
-    contact: EmailStr | int
-    content: str
-
-
-class Sender(ABC):
-    @abstractmethod
-    def send(self, user: User) -> None:
-        raise NotImplementedError
-
-
-class EmailSender(Sender):
-    def send(self, user: User) -> str:
-        return f"{user.contact_type.upper()}: {user.contact}. Hello, {user.name}! {user.content}"
-
-
-class TelegramSender(Sender):
-    def send(self, user: User) -> str:
-        return f"{user.contact_type.upper()}: {user.contact}. Hello, {user.name}! {user.content}"
-
-
-class Notifications:
-    def __init__(self, sender: Sender):
-        self.sender = sender
-
-    def notify(self, user: User):
-        return self.sender.send(user)
-
-
-notification_strategies: dict[str, type[Sender]] = {
-    "email": EmailSender,
-    "telegram": TelegramSender,
-}
-
-
-def validate_user(user: dict) -> User | None:
-    try:
-        return User(**user)
-    except ValidationError:
-        return None
-
-
-def user_to_dict(user: str) -> dict:
-    keys = ["name", "contact_type", "contact", "content"]
-    try:
-        dict_user = dict(zip(keys, user.split(", "), strict=True))
-        return dict_user
-    except ValueError as err:
-        raise ValueError("Некорректное количество полей") from err
-
-
-def send_notifications(users: dict[str]):
+def send_notifications(users: list[str]) -> None:
     for user in users:
-        dict_user: dict[str] = user_to_dict(user)
-        valid_user: User = validate_user(dict_user)
+        dict_user: dict[str, str] | None = user_to_dict(user)
+        if dict_user is None:
+            continue
+        valid_user: User | None = validate_user(dict_user)
 
-        if valid_user:
+        if valid_user is not None:
             print("-" * 75)
-            print(notification_strategies[valid_user.contact_type]().send(valid_user))
 
-            #print(Notifications(notification_strategies[valid_user.contact_type]()).notify(valid_user))
+            sender = notification_strategies[valid_user.contact_type]()
+            notification = Notifications(sender)
+            log.info(notification.notify(valid_user))
+
+            # временная рабочая реализация, после проверок будет удалена
+            # print(notification_strategies[valid_user.contact_type]().send(valid_user))
 
 
 if __name__ == "__main__":
+    configure_logging()
     send_notifications(users)
