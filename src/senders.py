@@ -1,12 +1,12 @@
 from abc import ABC, abstractmethod
 
-from user_schema import User
+from src.user_schema import User
 
 
 class Sender(ABC):
     @abstractmethod
     def send(self, user: User) -> str:
-        raise NotImplementedError
+        pass
 
 
 class EmailSender(Sender):
